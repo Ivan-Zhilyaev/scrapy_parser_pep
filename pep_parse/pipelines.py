@@ -1,13 +1,18 @@
 from collections import Counter
+import csv
 from datetime import datetime
 
 from itemadapter import ItemAdapter
 
-from pep_parse.settings import BASE_DIR
+from pep_parse import settings
 
 
 class PepParsePipeline:
     """Считает количество PEP по статусам и сохраняет сводку в CSV."""
+
+    def __init__(self):
+        self.status_counter = Counter()
+        settings.RESULTS_DIR.mkdir(exist_ok=True)
 
     def open_spider(self, spider):
         self.status_counter = Counter()
@@ -18,17 +23,20 @@ class PepParsePipeline:
         return item
 
     def close_spider(self, spider):
-        results_dir = BASE_DIR / 'results'
-        results_dir.mkdir(exist_ok=True)
-
         now = datetime.now()
         now_formatted = now.strftime('%Y-%m-%d_%H-%M-%S')
-        file_path = results_dir / f'status_summary_{now_formatted}.csv'
+        file_path = (
+            settings.RESULTS_DIR / f'status_summary_{now_formatted}.csv'
+        )
 
-        total = sum(self.status_counter.values())
+        rows = [('Статус', 'Количество')]
+        rows.extend(self.status_counter.items())
+        rows.append(
+            ('Total', sum(self.status_counter.values()))
+        )
 
-        with open(file_path, mode='w', encoding='utf-8') as f:
-            f.write('Статус,Количество\n')
-            for status, count in self.status_counter.items():
-                f.write(f'{status},{count}\n')
-            f.write(f'Total,{total}\n')
+        with open(
+            file_path, mode='w', encoding='utf-8', newline=''
+        ) as f:
+            writer = csv.writer(f)
+            writer.writerows(rows)
